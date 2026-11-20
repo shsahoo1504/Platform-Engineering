@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: buildin10-kind
+  description: KIND learning cluster
+spec:
+  type: kubernetes-cluster
+  owner: team-orders
+  system: fulfilment
+

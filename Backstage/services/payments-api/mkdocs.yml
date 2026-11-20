@@ -1,0 +1,6 @@
+site_name: Payments API
+nav:
+  - Overview: index.md
+plugins:
+  - techdocs-core
+
