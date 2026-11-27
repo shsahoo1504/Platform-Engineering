@@ -1,0 +1,3 @@
+[submodule "Terraform"]
+	path = Terraform
+	url = https://github.com/Buildin10/buildin10-terraform.git
