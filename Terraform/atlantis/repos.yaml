@@ -1,0 +1,22 @@
+repos:
+  - id: /.*/
+    apply_requirements:
+      - approved
+      - mergeable
+      - undiverged
+    workflow: policy-check
+    allowed_overrides: []
+
+workflows:
+  policy-check:
+    plan:
+      steps:
+        - init
+        - run:
+            command: terraform fmt -check -recursive ../../..
+        - run:
+            command: terraform validate
+        - plan
+    apply:
+      steps:
+        - apply

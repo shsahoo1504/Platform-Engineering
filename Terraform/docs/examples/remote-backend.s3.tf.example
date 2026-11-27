@@ -1,0 +1,12 @@
+# Optional replacement for an environment's backend.tf.
+# Copy the settings into backend.tf only after creating your own state bucket
+# and granting least-privilege credentials to the Terraform runner.
+terraform {
+  backend "s3" {
+    bucket       = "REPLACE_WITH_UNIQUE_STATE_BUCKET"
+    key          = "REPLACE_WITH_REPOSITORY_AND_ENVIRONMENT_STATE_KEY"
+    region       = "REPLACE_WITH_STORAGE_REGION"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

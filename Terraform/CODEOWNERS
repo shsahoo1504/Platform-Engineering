@@ -1,0 +1,17 @@
+# Replace YOUR_GITHUB_ORG with your GitHub organization or user account.
+# Team handles must exist before these rules can request reviews.
+
+# Platform module changes require platform team review
+/modules/ @YOUR_GITHUB_ORG/platform-team
+
+# Web infrastructure changes require web team review
+/live/web/ @YOUR_GITHUB_ORG/web-team
+
+# Data infrastructure changes require data team review
+/live/data/ @YOUR_GITHUB_ORG/data-team
+
+# Platform workflow and documentation changes require platform team review
+/atlantis.yaml @YOUR_GITHUB_ORG/platform-team
+/atlantis/ @YOUR_GITHUB_ORG/platform-team
+/docs/ @YOUR_GITHUB_ORG/platform-team
+/Images/ @YOUR_GITHUB_ORG/platform-team

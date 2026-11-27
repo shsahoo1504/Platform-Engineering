@@ -1,0 +1,26 @@
+version: 3
+
+projects:
+  - name: web-staging
+    dir: live/web/staging
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../modules/service/*.tf"
+
+  - name: web-production
+    dir: live/web/prod
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../modules/service/*.tf"
+
+  - name: data-production
+    dir: live/data/prod
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - "../../../modules/service/*.tf"

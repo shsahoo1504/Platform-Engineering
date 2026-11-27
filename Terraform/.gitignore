@@ -1,0 +1,33 @@
+# Terraform working and state files
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.tflock
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+
+# Local backend and Atlantis configuration
+.env
+*.auto.tfvars
+backend.hcl
+atlantis/.env
+atlantis/data/
+
+# Credentials and keys
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials
+credentials.json
+
+# Operating system and editor files
+.DS_Store
+.idea/
+.vscode/
