@@ -1,0 +1,106 @@
+---
+- name: Deploy Payments using Vault-managed secrets and certificates
+  hosts: payments
+  become: true
+  gather_facts: false
+
+  vars:
+    vault_addr: "{{ lookup('env', 'VAULT_ADDR') | default('http://127.0.0.1:8200', true) }}"
+    vault_role_id_file: /opt/buildin10/vault/payments-role-id
+    vault_secret_id_file: /opt/buildin10/vault/payments-secret-id
+    vault_kv_path: /v1/kv/data/prod/payments/app
+    vault_pki_path: /v1/pki/issue/payments
+    certificate_common_name: payments.internal
+    certificate_ttl: 24h
+    certificate_dir: /opt/buildin10/certs
+    web_root: /var/www/payments
+
+  tasks:
+    - name: Read AppRole credentials from protected local files
+      ansible.builtin.set_fact:
+        approle_role_id: "{{ lookup('file', vault_role_id_file) | trim }}"
+        approle_secret_id: "{{ lookup('file', vault_secret_id_file) | trim }}"
+      no_log: true
+
+    - name: Authenticate to Vault with AppRole
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}/v1/auth/approle/login"
+        method: POST
+        body_format: json
+        body:
+          role_id: "{{ approle_role_id }}"
+          secret_id: "{{ approle_secret_id }}"
+        return_content: true
+        status_code: 200
+      register: vault_login
+      no_log: true
+
+    - name: Read Payments application secret
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}{{ vault_kv_path }}"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ vault_login.json.auth.client_token }}"
+        return_content: true
+        status_code: 200
+      register: payments_secret
+      no_log: true
+
+    - name: Issue a short-lived Payments TLS certificate
+      ansible.builtin.uri:
+        url: "{{ vault_addr }}{{ vault_pki_path }}"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ vault_login.json.auth.client_token }}"
+        body_format: json
+        body:
+          common_name: "{{ certificate_common_name }}"
+          ttl: "{{ certificate_ttl }}"
+        return_content: true
+        status_code: 200
+      register: issued_certificate
+      no_log: true
+
+    - name: Create certificate directory
+      ansible.builtin.file:
+        path: "{{ certificate_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install certificate and issuing CA
+      ansible.builtin.copy:
+        content: "{{ issued_certificate.json.data.certificate }}\n{{ issued_certificate.json.data.issuing_ca }}\n"
+        dest: "{{ certificate_dir }}/payments-fullchain.crt"
+        owner: root
+        group: root
+        mode: "0644"
+      no_log: true
+
+    - name: Install private key
+      ansible.builtin.copy:
+        content: "{{ issued_certificate.json.data.private_key }}"
+        dest: "{{ certificate_dir }}/payments.key"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Write application secret for the local demo
+      ansible.builtin.copy:
+        content: "{{ payments_secret.json.data.data | to_nice_json }}"
+        dest: /opt/buildin10/ansible/payments-secrets.json
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Refresh certificate status displayed by the demo website
+      ansible.builtin.command: /opt/buildin10/ansible/update-cert-status.sh
+      changed_when: true
+
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
