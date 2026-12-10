@@ -1,0 +1,22 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Ansible
+*.retry
+*.vault
+*.log
+
+# Secrets and generated material
+.env
+*.pem
+*.key
+*.crt
+*-secret-id
+*-role-id
+payments-secrets.json
