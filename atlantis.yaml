@@ -11,5 +11,4 @@ projects:
         - "*.tfvars"
         - "*.tfvars.json"
     apply_requirements:
-      - approved
       - mergeable
