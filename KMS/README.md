@@ -14,6 +14,110 @@ A single-VM demo of a Key Management Platform using HashiCorp Vault, Terraform, 
 
 Atlantis is the Terraform control-plane workflow. Ansible is the workload deployment step. Keep these separate: PR validation and planning must not expose Vault credentials to untrusted pull-request code.
 
+
+## Architecture diagrams
+
+The diagrams below show the platform components and the two main flows: how a team creates and delivers a secret, and how the platform deploys and monitors a TLS certificate. They are kept in Mermaid so they remain readable in GitHub and can be updated alongside the code.
+
+### Key and certificate management platform
+
+```mermaid
+flowchart TB
+  subgraph TEAM["Platform team — configure through code"]
+    TF["Git repository<br/>teams/payments.tf · pki-roles.tf · policies.tf"]
+    CI["GitHub Actions / Terraform<br/>PR: plan → review → apply"]
+    TF --> CI
+  end
+
+  subgraph VAULT["HashiCorp Vault"]
+    KV["KV Secrets<br/>kv/prod/payments/*"]
+    PKI["PKI Engine<br/>Intermediate CA<br/>role: payments-web"]
+    ACCESS["Policies + AppRole<br/>ansible-payments"]
+    AUDIT["Audit log"]
+    KV --- AUDIT
+    PKI --- AUDIT
+    ACCESS --- AUDIT
+  end
+
+  ROOT["Offline Root CA"] -->|"Signs intermediate CA once"| PKI
+  CI -->|"1. Creates roles, policies and KV path"| VAULT
+
+  subgraph ANSIBLE["Ansible"]
+    CONTROL["Ansible control node"]
+    ISSUE["issue-cert.yml"]
+    DROP["drop-secrets.yml"]
+    CONTROL --> ISSUE --> DROP
+  end
+  ANSIBLE -->|"2. AppRole login; read secrets; issue certificate"| VAULT
+
+  subgraph VM["Website VM — Ubuntu"]
+    NGINX["Nginx"]
+    CERT["/etc/ssl/payments<br/>private key: 0600"]
+    TMP["/run/secrets<br/>tmpfs"]
+    NGINX --- CERT
+    NGINX --- TMP
+  end
+  DROP -->|"3. Install certificate, key and secrets; reload Nginx"| VM
+  BROWSER["Customer browser"] <-->|"HTTPS"| NGINX
+
+  subgraph MON["Monitoring"]
+    BLACKBOX["Blackbox Exporter"]
+    DASH["Expiry dashboard"]
+    ALERT["Alertmanager<br/>alert under 14 days"]
+    BLACKBOX --> DASH --> ALERT
+  end
+  VM -->|"4. Probe TLS expiry"| BLACKBOX
+
+  NOTE1["Terraform creates roles and policies — never certificates"]
+  NOTE2["Intermediate CA private key stays inside Vault"]
+  NOTE3["Secrets on tmpfs; private key file mode 0600"]
+  NOTE1 -.-> CI
+  NOTE2 -.-> PKI
+  NOTE3 -.-> VM
+```
+
+**Important boundaries**
+
+- Terraform configures Vault roles, policies, AppRole and paths. It does not issue workload certificates.
+- The offline Root CA signs the intermediate CA. The intermediate CA private key stays in Vault.
+- Ansible authenticates with AppRole, reads the required secret and requests the certificate from the Vault PKI engine.
+- The website VM receives the certificate and private key. The private key is protected with mode `0600`; runtime secrets are placed on tmpfs.
+- Blackbox Exporter probes the HTTPS endpoint and feeds certificate-expiry monitoring.
+
+### How a secret gets created and delivered
+
+This is the team-facing workflow. Git stores the access rules and paths; Vault stores the secret value.
+
+```mermaid
+flowchart TD
+  A["1. Payments team<br/>Add KV path and policy in teams/payments.tf"]
+  B["2. Pull request<br/>Review → Terraform plan → apply"]
+  C["Vault now has<br/>kv/prod/payments/* and the policy"]
+  D["3. Team writes the value into Vault<br/>vault kv put kv/prod/payments/app db_password=..."]
+  E["4. Ansible logs in with AppRole<br/>and reads the secret"]
+  F["5. Ansible writes the secret on the VM<br/>/run/secrets/db_password<br/>tmpfs · mode 0600"]
+  G["6. Application reads the file"]
+  A --> B --> C --> D --> E --> F --> G
+  G -. "Rotate: write a new Vault version<br/>and rerun the playbook" .-> D
+  D -. "Secret value never enters Git" .-> G
+```
+
+### Secret delivery — runtime view
+
+A compact view of the same delivery path, useful when explaining only the runtime sequence.
+
+```mermaid
+flowchart LR
+  TEAM["Payments team"] -->|"Writes value"| VAULT["Vault KV v2<br/>kv/prod/payments/app"]
+  ANSIBLE["Ansible control node"] -->|"AppRole authentication"| VAULT
+  VAULT -->|"Reads secret"| ANSIBLE
+  ANSIBLE -->|"Writes secret to tmpfs<br/>mode 0600"| VM["Website VM"]
+  VM --> APP["Application reads secret"]
+  APP -. "Rotate: update Vault value<br/>and rerun playbook" .-> VAULT
+  GIT["Git / Terraform<br/>paths and policies only"] -. "No secret values" .-> VAULT
+```
+
+
 ## Repository layout
 
 - `atlantis.yaml` — Atlantis project and autoplan configuration.
