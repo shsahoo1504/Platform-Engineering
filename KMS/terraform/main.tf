@@ -18,7 +18,7 @@ resource "vault_approle_auth_backend_role" "payments" {
 resource "vault_pki_secret_backend_role" "payments" {
   backend          = "pki"
   name             = "payments"
-  allowed_domains  = ["payments.internal"]
+  allowed_domains  = ["internal"]
   allow_subdomains = true
   allow_localhost  = false
   server_flag      = true
