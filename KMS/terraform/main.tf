@@ -16,13 +16,14 @@ resource "vault_approle_auth_backend_role" "payments" {
 }
 
 resource "vault_pki_secret_backend_role" "payments" {
-  backend          = "pki"
-  name             = "payments"
-  allowed_domains  = ["payments.internal"]
-  allow_subdomains = true
-  allow_localhost  = false
-  server_flag      = true
-  client_flag      = false
-  generate_lease   = false
-  max_ttl          = 2592000
+  backend            = "pki"
+  name               = "payments"
+  allowed_domains    = ["payments.internal"]
+  allow_subdomains   = true
+  allow_bare_domains = true
+  allow_localhost    = false
+  server_flag        = true
+  client_flag        = false
+  generate_lease     = false
+  max_ttl            = 2592000
 }
